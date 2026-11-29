@@ -317,7 +317,7 @@ Cần Python 3.12/3.13 và đã cài PyTorch CPU cùng `requirements-ai.txt` tro
 
 ---
 
-## 📜 Dữ liệu và giấy phép
+## 📜 Dữ liệu
 
 - Dữ liệu thời tiết do [Open-Meteo](https://open-meteo.com/) cung cấp theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Dữ liệu địa danh đến từ GeoNames qua Open-Meteo Geocoding.
