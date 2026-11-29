@@ -17,6 +17,7 @@
 [Chức năng](#-chức-năng) ·
 [Kết quả](#-kết-quả-ở-tphcm) ·
 [Cấu trúc](#-cấu-trúc-dự-án) ·
+[Nguồn API](#-nguồn-dữ-liệu-và-api) ·
 [Phát triển](#-phát-triển-giao-diện) ·
 [Gặp lỗi?](#-khi-chạy-gặp-lỗi)
 
@@ -259,7 +260,83 @@ flowchart LR
 
 </details>
 
-Xem thêm: [nguồn dữ liệu và API](NGUON_API.txt) · [cách huấn luyện Random Forest](PHUONG_PHAP_RANDOM_FOREST.md) · [hướng dẫn mở trên laptop](HUONG_DAN_MO_TREN_LAPTOP.txt)
+Xem thêm: [nguồn dữ liệu và API](#-nguồn-dữ-liệu-và-api) (bản đầy đủ: [NGUON_API.txt](NGUON_API.txt)) · [cách huấn luyện Random Forest](PHUONG_PHAP_RANDOM_FOREST.md) · [hướng dẫn mở trên laptop](HUONG_DAN_MO_TREN_LAPTOP.txt)
+
+---
+
+## 🔗 Nguồn dữ liệu và API
+
+Ứng dụng lấy dữ liệu thời tiết từ [Open-Meteo](https://open-meteo.com/). **Trình duyệt gọi trực tiếp** các API bên dưới. `app.py` không chuyển yêu cầu Open-Meteo qua proxy Python, mà chỉ phục vụ giao diện và chạy các mô hình thực nghiệm.
+
+| Dịch vụ | Địa chỉ API | Dùng để | Tài liệu |
+| --- | --- | --- | --- |
+| **Forecast** | `https://api.open-meteo.com/v1/forecast` | Thời tiết hiện tại, dự báo từng giờ và 7 ngày | [open-meteo.com/en/docs](https://open-meteo.com/en/docs) |
+| **Geocoding** | `https://geocoding-api.open-meteo.com/v1/search` | Tìm địa điểm theo tên (dữ liệu địa danh từ GeoNames) | [open-meteo.com/en/docs/geocoding-api](https://open-meteo.com/en/docs/geocoding-api) |
+| **Historical Weather** (ERA5) | `https://archive-api.open-meteo.com/v1/archive` | Lịch sử theo giờ để huấn luyện và kiểm thử mô hình | [open-meteo.com/en/docs/historical-weather-api](https://open-meteo.com/en/docs/historical-weather-api) |
+
+**Nơi gọi trong mã nguồn** (`src/lib/weather-client.ts`):
+
+| Hàm | Vai trò |
+| --- | --- |
+| `forecastUrl()` | Tạo URL lấy dự báo cho tọa độ đã chọn |
+| `fetchForecast()` | Tải dữ liệu hiện tại, từng giờ và 7 ngày |
+| `fetchCities()` | Lấy thông tin nhiều địa điểm trong một yêu cầu |
+| `searchPlaces()` | Gửi tên địa điểm, ngôn ngữ `vi` và mã nước `VN` tới Geocoding |
+
+<details>
+<summary><b>⚙️ Các tham số chính của Forecast API</b></summary>
+
+<br>
+
+| Tham số | Ý nghĩa |
+| --- | --- |
+| `latitude`, `longitude` | Vĩ độ và kinh độ của địa điểm |
+| `timezone=Asia/Ho_Chi_Minh` | Dùng giờ Việt Nam |
+| `current` | Nhiệt độ, độ ẩm, cảm nhận, gió, mã thời tiết hiện tại |
+| `hourly` | Nhiệt độ, khả năng mưa, gió… theo từng giờ |
+| `daily` | Nhiệt độ cao/thấp, bình minh/hoàng hôn… theo từng ngày |
+| `forecast_days=7` | Lấy 7 ngày dự báo |
+
+Ví dụ rút gọn để tự xem JSON tại TP.HCM:
+
+```text
+https://api.open-meteo.com/v1/forecast?latitude=10.7769&longitude=106.7009&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FHo_Chi_Minh&forecast_days=7
+```
+
+URL đầy đủ mà ứng dụng đang dùng nằm ở nút **Xem dữ liệu gốc** ngay dưới phần dự báo từng giờ.
+
+</details>
+
+<details>
+<summary><b>🔎 Cách tự kiểm tra dữ liệu trên trình duyệt</b></summary>
+
+<br>
+
+- [ ] Mở ứng dụng và chọn một địa điểm.
+- [ ] Nhấn **Xem dữ liệu gốc** dưới phần **24 giờ tới** để xem JSON từ API.
+- [ ] Hoặc nhấn **F12 → Network**, chọn **Fetch/XHR** rồi tải lại trang.
+- [ ] Tìm yêu cầu tới `api.open-meteo.com`, chọn **Response** để xem dữ liệu.
+
+> [!NOTE]
+> Nếu đang dùng dữ liệu đã lưu, có thể chưa phát sinh yêu cầu mới.
+
+Mảng `hourly.time` chứa các giờ liên tiếp (23:00, 00:00, 01:00, 02:00…). Mảng `hourly.temperature_2m` cùng chỉ số chứa nhiệt độ của giờ tương ứng. Bản cập nhật hiển thị **mọi giờ** thay vì bỏ qua hai giờ như bản cũ. Chọn một giờ để xem nhiệt độ, khả năng mưa, gió và độ ẩm.
+
+</details>
+
+<details>
+<summary><b>🕒 Giấy phép và độ mới của dữ liệu</b></summary>
+
+<br>
+
+- Dữ liệu theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và được ghi nguồn trong ứng dụng.
+- Gói API miễn phí dành cho **mục đích phi thương mại** và có giới hạn lượt sử dụng. Xem [điều khoản](https://open-meteo.com/en/terms).
+- Thời tiết hiện tại là **ước tính từ mô hình**, không phải số đo cảm biến tại vị trí của bạn.
+- Kiểm tra mỗi 15 phút không đồng nghĩa nguồn phát hành mô hình mới mỗi 15 phút.
+- Hiển thị từng giờ dùng dữ liệu có sẵn trong **cùng một phản hồi** API, không gọi API riêng cho mỗi giờ.
+- Dự báo thời tiết chính (hiện tại, từng giờ, 7 ngày) lấy từ Open-Meteo, không dùng dữ liệu ngẫu nhiên hay CSV thay API. Bốn mô hình thực nghiệm chỉ dự báo nhiệt độ giờ kế tiếp và không thay thế dữ liệu này.
+
+</details>
 
 ---
 
@@ -317,7 +394,7 @@ Cần Python 3.12/3.13 và đã cài PyTorch CPU cùng `requirements-ai.txt` tro
 
 ---
 
-## 📜 Dữ liệu
+## 📜 Dữ liệu và giấy phép
 
 - Dữ liệu thời tiết do [Open-Meteo](https://open-meteo.com/) cung cấp theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Dữ liệu địa danh đến từ GeoNames qua Open-Meteo Geocoding.
