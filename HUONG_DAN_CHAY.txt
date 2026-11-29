@@ -1,0 +1,44 @@
+1. CHUẨN BỊ
+- Cài Python 3.12 trở lên
+- Giải nén toàn bộ MayViet_Source_Code.zip. Trong thư mục MayViet phải có app.py và dist nằm cạnh nhau.
+
+2. CHẠY
+File -> Open Folder -> chọn MayViet -> Terminal -> New Terminal:
+  python -m pip install -r requirements.txt
+  python app.py
+- Trình duyệt tự mở nếu không thì vào URL terminal in ra, thường là http://localhost:5173
+- Giữ terminal mở khi dùng. Ctrl+C để dừng
+- Windows không nhận "python" thì dùng "py" thay thế macOS/Linux dùng "python3"
+
+3. SỬ DỤNG
+Chọn Random Forest, Time Series hoặc Gradient Boosting ở thanh điều hướng để dự báo nhiệt độ giờ kế tiếp và xem kết quả kiểm thử. Địa điểm mới: bấm Huấn luyện. Dữ liệu dự báo mới cần Internet
+
+4. CHRONOS VÀ HỎI ĐÁP THỜI TIẾT
+Cần Python 3.12 hoặc 3.13:
+  python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+  python -m pip install -r requirements-ai.txt
+Lần đầu dùng, app tự tải mô hình (Chronos ~112 MB, Qwen ~988 MB). Chạy trên CPU, không cần API key.
+
+5. TÙY CHỌN DÒNG LỆNH
+  python app.py --port 5175   (đổi cổng bắt đầu)
+  python app.py --no-open     (không tự mở trình duyệt)
+  python app.py --verbose     (hiện log để kiểm tra lỗi)
+
+6. LỖI THƯỜNG GẶP
+- Không nhận python: dùng py, hoặc cài lại và tick PATH, rồi mở lại terminal.
+- Không mở được app.py / thiếu dist/index.html: chọn đúng thư mục MayViet
+  đã giải nén đầy đủ.
+- Cổng 5173 bận: app tự thử thêm 10 cổng, dùng đúng URL terminal in ra.
+- Không tải được thời tiết: kiểm tra Internet; nếu API báo 429 thì chờ.
+- Mất mục Yêu thích: dùng đúng trình duyệt và đúng localhost:cổng đã lưu.
+- Đóng terminal thì ứng dụng dừng, chạy lại python app.py.
+
+7. TÀI LIỆU VÀ SỬA CODE
+- Chi tiết: README.md, GIAI_THICH_CODE.md, NGUON_API.txt.
+- Kiểm tra máy chủ: python -m unittest discover -s tests -p "test_*.py" -v
+- Chỉ sửa giao diện mới cần Node.js 22.13+ (trên PowerShell dùng npm.cmd):
+    npm.cmd ci
+    npm.cmd run dev -- --port 5174     (xem thay đổi)
+    npm.cmd run build                  (build lại dist, rồi tải lại trang)
+  Dùng song song với app.py: đặt $env:MAYVIET_API_PORT = '5173' trước khi dev.
+- Chỉ sửa app.py: lưu, Ctrl+C rồi chạy lại, không cần build.
