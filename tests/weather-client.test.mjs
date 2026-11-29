@@ -1,4 +1,3 @@
-// [TEST-API-000] Kiểm tra cách tầng dữ liệu gọi API, lưu cache và xử lý giới hạn số lượt gọi.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -17,13 +16,11 @@ const fixture = {
 };
 const originalFetch = globalThis.fetch;
 const originalNow = Date.now;
-// [TEST-API-007] Sau mỗi bài, khôi phục fetch và đồng hồ thật để bài kế tiếp chạy độc lập.
 test.afterEach(() => {
   globalThis.fetch = originalFetch;
   Date.now = originalNow;
 });
 
-// [TEST-API-001] Tọa độ sai phải bị chặn trước khi gọi mạng; URL hợp lệ luôn yêu cầu múi giờ Việt Nam.
 test("rejects invalid coordinates before calling the provider", async () => {
   let calls = 0;
   globalThis.fetch = async () => {
@@ -38,7 +35,6 @@ test("rejects invalid coordinates before calling the provider", async () => {
     "Asia/Ho_Chi_Minh",
   );
 });
-// [TEST-API-002] Năm lời gọi đồng thời cùng địa điểm chỉ tạo một fetch; làm mới ngay không gọi thêm và không sửa fetchedAt.
 test("deduplicates concurrent requests and repeated refreshes while preserving the retrieval time", async () => {
   let calls = 0;
   globalThis.fetch = async (url, options) => {
@@ -56,7 +52,6 @@ test("deduplicates concurrent requests and repeated refreshes while preserving t
   assert.equal(calls, 1);
   assert.equal(refreshed.fetchedAt, data[0].fetchedAt);
 });
-// [TEST-API-003] Phản hồi thiếu hourly/daily không được lưu cache; lần tiếp theo vẫn phải gọi lại được.
 test("does not cache incomplete provider responses", async () => {
   let calls = 0;
   globalThis.fetch = async () => {
@@ -70,7 +65,6 @@ test("does not cache incomplete provider responses", async () => {
   assert.equal(calls, 2);
   assert.equal(result.current.temperature_2m, 31.2);
 });
-// [TEST-API-004] Hai địa điểm dùng một request batch; thứ tự địa điểm và giá trị null được giữ đúng.
 test("uses one batched request for city summaries and preserves missing values", async () => {
   let calls = 0;
   const places = [
@@ -91,7 +85,6 @@ test("uses one batched request for city summaries and preserves missing values",
   assert.equal(result.cities[0].isDay, false);
   assert.equal(result.cities[1].id, "b");
 });
-// [TEST-API-005] URL mã hóa đúng tiếng Việt, có countryCode=VN và lọc bỏ kết quả quốc gia khác.
 test("limits location search to Vietnam and encodes Vietnamese input", async () => {
   globalThis.fetch = async (url) => {
     const u = new URL(url);
@@ -120,7 +113,6 @@ test("limits location search to Vietnam and encodes Vietnamese input", async () 
   assert.equal(result.length, 1);
   assert.equal(result[0].name, "Cà Mau");
 });
-// [TEST-API-006] HTTP 429 áp dụng thời gian chờ cho cả địa điểm khác cùng nguồn; chỉ gọi lại sau mốc Retry-After.
 test("honors Retry-After across locations and only retries after the cooldown expires", async () => {
   let calls = 0;
   let now = originalNow();

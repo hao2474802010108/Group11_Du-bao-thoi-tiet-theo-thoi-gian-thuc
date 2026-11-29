@@ -2,7 +2,6 @@
 
 Dữ liệu thật đi kèm ở data/history có URL nguồn, checksum và 8.760 dòng ERA5.
 """
-# [RF-TEST-000] Kiểm tra tính năng Random Forest, dữ liệu lịch sử và các API mô hình trên localhost.
 import copy
 import http.client
 import json
@@ -21,7 +20,6 @@ import app
 import weather_ml as ml
 
 
-# [RF-TEST-001] Chuỗi 60 ngày giả lập có chu kỳ giờ để kiểm tra thuật toán; không download mạng khi chạy test.
 def fixture():
     start = datetime(2025, 1, 1)
     result = []
@@ -35,12 +33,10 @@ def fixture():
     return result
 
 
-# [RF-TEST-013] Chuyển các hàng theo giờ thành mảng theo trường, giống yêu cầu gửi từ giao diện.
 def payload(rows, anchor):
     return {"as_of": anchor, "hourly": {name: [r[name] for r in rows] for name in ["time", *ml.VARIABLES]}}
 
 
-# [RF-TEST-014] Huấn luyện một lần trên dữ liệu mẫu, rồi lưu bản riêng trong thư mục tạm cho từng bài.
 class ModelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -55,13 +51,11 @@ class ModelTests(unittest.TestCase):
         self.key, self.lat, self.lon = ml.location(10.7769, 106.7009)
         self.service.persist(self.key, self.artifact)
 
-    # [RF-TEST-002] Mô hình đúng lớp RandomForestRegressor, không phải lấy API hoặc Persistence đổi nhãn thành RF.
     def test_real_random_forest_is_fitted(self):
         self.assertIsInstance(self.artifact["model"], ml.RandomForestRegressor)
         self.assertEqual(len(self.artifact["model"].estimators_), 16)
         self.assertEqual(self.artifact["model"].n_features_in_, len(ml.FEATURE_NAMES))
 
-    # [RF-TEST-003] Thay nhiệt độ tương lai không đổi vector đặc trưng tại t; nhãn y phải thay đổi đúng.
     def test_features_do_not_see_future(self):
         before = {ml.hour(r["time"]): r for r in self.rows}
         changed = copy.deepcopy(self.rows)
@@ -74,7 +68,6 @@ class ModelTests(unittest.TestCase):
         i = anchors1.index(self.rows[200]["time"])
         self.assertAlmostEqual(y2[i] - y1[i], 10)
 
-    # [RF-TEST-004] Khoảng thiếu giờ không được biến thành lag 1h nhờ việc đánh lại chỉ số.
     def test_gap_and_null_remove_affected_windows(self):
         missing = self.rows[:100] + self.rows[101:]
         mapping = {ml.hour(r["time"]): r for r in missing}
@@ -84,7 +77,6 @@ class ModelTests(unittest.TestCase):
         mapping = {ml.hour(r["time"]): r for r in changed}
         self.assertIsNone(ml._features_at(mapping, ml.hour(self.rows[111]["time"])))
 
-    # [RF-TEST-005] Train kết thúc trước anchor của test; số dòng báo cáo cộng với gap phải khớp số mẫu thực.
     def test_chronological_split_and_gap(self):
         report = self.artifact["report"]
         self.assertLess(ml.hour(report["train_end_target"]), ml.hour(report["test_start_anchor"]))
@@ -103,7 +95,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(validation["selected"], report["parameters"])
         self.assertEqual(self.artifact["model"].max_depth, validation["selected"]["max_depth"])
 
-    # [RF-TEST-006] Tự tính lại MAE/RMSE từ holdout xuất CSV; baseline đúng là nhiệt độ giờ trước.
     def test_metrics_are_computed_from_held_out_predictions(self):
         holdout = self.artifact["holdout"]
         actual = np.array([r["actual"] for r in holdout])
@@ -115,7 +106,6 @@ class ModelTests(unittest.TestCase):
             previous = ml.iso(ml.hour(row["time"]) - timedelta(hours=1))
             self.assertEqual(row["baseline"], history[previous]["temperature_2m"])
 
-    # [RF-TEST-007] Predict cũng loại dữ liệu tương lai, không chỉ pipeline train.
     def test_predict_ignores_future_rows(self):
         context = payload(self.rows[170:204], self.rows[200]["time"])
         first = self.service.predict(self.lat, self.lon, context)
@@ -126,30 +116,25 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(first["stale"])
         self.assertEqual(first["target_time"], self.rows[201]["time"])
 
-    # [RF-TEST-015] Thiếu cửa sổ 25 giờ thì yêu cầu bị từ chối.
     def test_prediction_needs_enough_valid_input(self):
         context = payload(self.rows[190:201], self.rows[200]["time"])
         with self.assertRaisesRegex(ValueError, "25 giờ"):
             self.service.predict(self.lat, self.lon, context)
 
-    # [RF-TEST-008] Chọn địa điểm khác không được nhận model/metrics của TP.HCM.
     def test_model_is_scoped_to_location(self):
         self.assertEqual(self.service.status(21.0285, 105.8542)["state"], "idle")
         with self.assertRaisesRegex(ValueError, "huấn luyện"):
             self.service.predict(21.0285, 105.8542, {})
 
-    # [RF-TEST-016] Từ chối tọa độ không hữu hạn, sai kiểu hoặc nằm ngoài khoảng cho phép.
     def test_bad_coordinates_are_rejected(self):
         for lat, lon in [(float("nan"), 106), (10, float("inf")), (True, 106), (999, 106)]:
             with self.subTest(lat=lat, lon=lon), self.assertRaises(ValueError):
                 ml.location(lat, lon)
 
-    # [RF-TEST-017] Bộ dữ liệu quá ít phải báo lỗi trước khi huấn luyện.
     def test_small_dataset_does_not_create_fake_model(self):
         with self.assertRaisesRegex(ValueError, "720"):
             ml.fit_model(self.rows[:100], self.lat, self.lon, {}, trees=2)
 
-    # [RF-TEST-009] Metadata khác phiên bản sklearn không được nạp; CSV lịch sử vẫn có thể dùng để refit.
     def test_incompatible_model_is_not_unpickled(self):
         p = self.service.paths(self.key)["report"]
         report = json.loads(p.read_text(encoding="utf-8"))
@@ -159,7 +144,6 @@ class ModelTests(unittest.TestCase):
             self.assertIsNone(self.service.load(self.key))
             loader.assert_not_called()
 
-    # [RF-TEST-018] Sửa CSV đã lưu và kiểm tra mã băm phát hiện nội dung thay đổi.
     def test_history_checksum_detects_changes(self):
         self.service.save_history(self.key, self.rows, {"end_date": "2025-03-01"})
         history = self.service.paths(self.key)["history"]
@@ -167,7 +151,6 @@ class ModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "thay đổi"):
             self.service.history(self.key)
 
-    # [RF-TEST-010] Tải lại artifact giữ nguyên dự đoán; CSV holdout đủ dòng và có BOM cho Excel.
     def test_persistence_and_export(self):
         context = payload(self.rows[170:201], self.rows[200]["time"])
         result = self.service.predict(self.lat, self.lon, context)
@@ -177,7 +160,6 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(exported.startswith(b"\xef\xbb\xbf"))
         self.assertEqual(len(exported.decode("utf-8-sig").splitlines()) - 1, self.artifact["report"]["test_samples"])
 
-    # [RF-TEST-011] HTTP 429 giữ cooldown dùng chung cho địa điểm khác; không gọi URL nguồn lần thứ hai.
     def test_archive_rate_limit_is_respected(self):
         error = HTTPError("https://archive-api.open-meteo.com", 429, "limited", {"Retry-After": "120"}, None)
         with patch.object(ml, "urlopen", side_effect=error) as network:
@@ -187,7 +169,6 @@ class ModelTests(unittest.TestCase):
                 self.service.download_history(21.03, 105.85)
             self.assertEqual(network.call_count, 1)
 
-    # [RF-TEST-012] Hai lần bấm train cùng lúc không tạo hai tác vụ; status trả ngay và chuyển ready sau khi lưu.
     def test_training_job_is_deduplicated(self):
         gate = threading.Event()
         def download(*_):
@@ -208,7 +189,6 @@ class ModelTests(unittest.TestCase):
             self.assertEqual(self.service.status(self.lat, self.lon)["state"], "ready")
 
 
-# [RF-HTTP-TEST-004] Chạy máy chủ trên một cổng tạm với dữ liệu riêng của bài kiểm tra.
 class MLHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -234,7 +214,6 @@ class MLHTTPTests(unittest.TestCase):
             thread.join(2)
         self.addCleanup(close)
 
-    # [RF-HTTP-TEST-005] Gửi yêu cầu HTTP thật, lấy mã trạng thái, tiêu đề và nội dung phản hồi.
     def request(self, method, path, payload=None, headers=None):
         connection = http.client.HTTPConnection(app.HOST, self.server.server_address[1], timeout=5)
         try:
@@ -245,7 +224,6 @@ class MLHTTPTests(unittest.TestCase):
         finally:
             connection.close()
 
-    # [RF-HTTP-TEST-001] Kiểm tra HTTP thật nối vào model thật đã fit trong fixture, không mock kết quả predict.
     def test_status_and_prediction(self):
         status, _, data = self.request("GET", "/api/ml/status?latitude=10.7769&longitude=106.7009")
         self.assertEqual(status, 200)
@@ -256,7 +234,6 @@ class MLHTTPTests(unittest.TestCase):
         result = json.loads(data)
         self.assertAlmostEqual(result["temperature"], result["input_temperature"] + result["delta"])
 
-    # [RF-HTTP-TEST-006] Huấn luyện Holt–Winters qua API, chờ sẵn sàng rồi kiểm tra dự báo sau khi nạp lại.
     def test_time_series_train_and_predict(self):
         service = self.server.ml_service
         key, _, _ = ml.location(10.78, 106.7)
@@ -291,21 +268,18 @@ class MLHTTPTests(unittest.TestCase):
         self.assertEqual(prediction["target_time"], self.rows[201]["time"])
         self.assertAlmostEqual(prediction["temperature"], prediction["input_temperature"] + prediction["delta"])
 
-    # [RF-HTTP-TEST-007] Kiểm tra mã lỗi khi tham số sai, phương thức sai hoặc đường dẫn không tồn tại.
     def test_bad_request_and_unknown_route(self):
         self.assertEqual(self.request("GET", "/api/ml/status?latitude=NaN&longitude=106")[0], 400)
         self.assertEqual(self.request("GET", "/api/ml/train")[0], 405)
         self.assertEqual(self.request("GET", "/api/unknown")[0], 404)
         self.assertEqual(self.request("POST", "/api/ml/train", [1, 2])[0], 400)
 
-    # [RF-HTTP-TEST-002] Trang ngoài localhost không kích hoạt train được và body không phải JSON bị từ chối.
     def test_origin_content_type_and_size(self):
         data = {"latitude": 10.78, "longitude": 106.7}
         self.assertEqual(self.request("POST", "/api/ml/train", data, {"Origin": "https://evil.example", "Content-Type": "application/json"})[0], 403)
         self.assertEqual(self.request("POST", "/api/ml/train", data, {"Content-Type": "text/plain"})[0], 415)
         self.assertEqual(self.request("POST", "/api/ml/train", {}, {"Content-Type": "application/json", "Content-Length": "1000001"})[0], 413)
 
-    # [RF-HTTP-TEST-008] CSV xuất cho đúng tọa độ và có dấu UTF-8 BOM để mở bằng Excel.
     def test_export_is_csv_for_requested_model(self):
         status, headers, data = self.request("GET", "/api/ml/export?latitude=10.78&longitude=106.7")
         self.assertEqual(status, 200)
@@ -313,7 +287,6 @@ class MLHTTPTests(unittest.TestCase):
         self.assertIn("vn_10p78_106p70", headers["Content-Disposition"])
         self.assertTrue(data.startswith(b"\xef\xbb\xbf"))
 
-    # [RF-HTTP-TEST-003] Thiếu thư viện ML chỉ trả 503 có hướng dẫn; server HTML vẫn hoạt động.
     def test_missing_ml_dependencies_does_not_break_weather_page(self):
         with patch.object(app.WeatherRequestHandler, "_ml_service", side_effect=ImportError()):
             status, _, data = self.request("GET", "/api/ml/status?latitude=10.78&longitude=106.7")

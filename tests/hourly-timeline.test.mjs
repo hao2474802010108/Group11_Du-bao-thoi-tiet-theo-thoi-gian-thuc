@@ -1,4 +1,3 @@
-// [TEST-HOUR-000] Kiểm tra chuỗi giờ trên biểu đồ, gồm mốc hiện tại, lúc qua nửa đêm và các giờ bị thiếu.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getHourlyTimeline, clockTime } from "../src/lib/weather.ts";
@@ -32,7 +31,6 @@ function fixture() {
     },
   };
 }
-// [TEST-HOUR-001] Từ 23:45 phải có Bây giờ, 00:00, 01:00, 02:00...; xác nhận khoảng cách khóa giờ đúng 3.600.000 ms và ngày đổi ở nửa đêm.
 test("shows now, midnight, 01:00 and every following hour without skipping", () => {
   const rows = getHourlyTimeline(fixture());
   assert.equal(rows.length, 24);
@@ -49,7 +47,6 @@ test("shows now, midnight, 01:00 and every following hour without skipping", () 
     );
   assert.equal(rows[1].time.slice(0, 10), "2026-11-08");
 });
-// [TEST-HOUR-002] Mốc Bây giờ phải dùng số đo mô hình current (27,8), không thay bằng giá trị hourly của giờ tròn (25).
 test("uses the actual current reading for Now instead of the rounded-hour forecast", () => {
   const rows = getHourlyTimeline(fixture());
   assert.equal(rows[0].temperature, 27.8);
@@ -57,7 +54,6 @@ test("uses the actual current reading for Now instead of the rounded-hour foreca
   assert.equal(rows[0].wind, 5.2);
   assert.equal(rows[1].temperature, 25);
 });
-// [TEST-HOUR-003] Chọn ngày mai phải lấy đủ 00:00..23:00 của đúng ngày, không có mốc Bây giờ.
 test("a selected future day contains its full 00:00 through 23:00 forecast", () => {
   const rows = getHourlyTimeline(fixture(), 1);
   assert.equal(rows.length, 24);
@@ -65,7 +61,6 @@ test("a selected future day contains its full 00:00 through 23:00 forecast", () 
   assert.equal(clockTime(rows[23].time), "23:00");
   assert(rows.every((h) => h.time.startsWith("2026-11-08") && !h.isCurrent));
 });
-// [TEST-HOUR-004] Cuối phạm vi API thì chỉ dùng số giờ thực có; ngày/chỉ số không hợp lệ trả mảng rỗng.
 test("does not fabricate missing hours at the end of the provider time range", () => {
   const data = fixture();
   data.current.time = "2026-11-13T23:45";
@@ -74,7 +69,6 @@ test("does not fabricate missing hours at the end of the provider time range", (
   assert.equal(getHourlyTimeline(data).length, 0);
   assert.deepEqual(getHourlyTimeline(data, 8), []);
 });
-// [TEST-HOUR-005] Giá trị null vẫn là thiếu dữ liệu; không được coi là 0°C hoặc xác suất mưa 0%.
 test("preserves unavailable forecast values instead of reporting zero", () => {
   const data = fixture();
   data.hourly.temperature_2m[24] = null;
