@@ -1,47 +1,25 @@
-#Để chú thích kiểu được xử lý muộn, thuận tiện khi hai lớp tham chiếu nhau.
 from __future__ import annotations
-#CÁC MODULE CÓ SẴN TRONG PYTHON
-#argparse đọc các tùy chọn như --port, --no-open và --verbose từ terminal.
 import argparse
-#errno giúp nhận biết lỗi cổng đang được chương trình khác sử dụng.
 import errno
 import json
-#mimetypes tìm Content-Type cho những loại tài nguyên chưa có trong bảng riêng.
 import mimetypes
 import os
-#socket cung cấp tùy chọn giữ cổng độc quyền trên Windows, tránh hai ứng dụng dùng nhầm cùng cổng.
 import socket
-#sys đọc phiên bản Python, in lỗi ra stderr và trả mã kết thúc chương trình.
 import sys
-#Timer mở trình duyệt ở luồng phụ để máy chủ không bị chặn khi mở ứng dụng.
 import threading
-#webbrowser gọi trình duyệt mặc định của Windows, macOS hoặc Linux.
 import webbrowser
-#HTTPStatus đặt tên rõ ràng cho mã HTTP như 200, 400, 403, 404 và 405.
 from http import HTTPStatus
-#Handler xử lý từng yêu cầu; ThreadingHTTPServer phục vụ nhiều file đồng thời.
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
-#Path xử lý đường dẫn có dấu/khoảng trắng; PurePosixPath đọc đường dẫn trong URL.
 from pathlib import Path, PurePosixPath
-#Tách phần đường dẫn khỏi query và giải mã các ký tự phần trăm trong URL.
 from urllib.parse import parse_qs, unquote, urlsplit
 
-
-#THƯ MỤC VÀ THÔNG SỐ MẶC ĐỊNH
-#Lấy vị trí thật của app.py, không phụ thuộc thư mục đang đứng trong terminal.
 APP_DIR = Path(__file__).resolve().parent
-#Tệp tĩnh chỉ được đọc trong dist. Các đường /api/ được chuyển đến dịch vụ riêng.
 DIST_DIR = APP_DIR / "dist"
-#Chỉ lắng nghe trên máy hiện tại; không mở máy chủ ra mạng LAN hoặc Internet.
 HOST = "127.0.0.1"
-#Giữ cổng cũ để yêu thích/cài đặt tại localhost:5173 tiếp tục được trình duyệt nhận.
 DEFAULT_PORT = 5173
-#Nếu cổng bận, thử thêm 10 cổng tiếp theo thay vì đóng ứng dụng ngay.
 EXTRA_PORTS = 10
-#Giới hạn dung lượng JSON trước khi đọc thân yêu cầu để tránh giữ quá nhiều dữ liệu trong bộ nhớ.
 MAX_MODEL_BODY = 1_000_000
-#Mỗi đường dẫn cố định trỏ đến một phương thức HTTP, nhóm dịch vụ và thao tác được phép.
 MODEL_ROUTES = {
     "/api/ml/status": ("GET", "rf", "status"),
     "/api/ml/train": ("POST", "rf", "start_training"),
@@ -60,7 +38,6 @@ MODEL_ROUTES = {
     "/api/weather-assistant/prepare": ("POST", "assistant", "prepare"),
     "/api/weather-assistant/ask": ("POST", "assistant", "ask"),
 }
-
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -77,8 +54,6 @@ CONTENT_TYPES = {
     ".jpeg": "image/jpeg",
     ".ico": "image/x-icon",}
 
-
-#XỬ LÝ CÁC YÊU CẦU TỪ TRÌNH DUYỆT
 #Bộ xử lý gửi giao diện và nhận yêu cầu mô hình. Trình duyệt vẫn gọi Open-Meteo để lấy dự báo thời tiết trực tiếp.
 class WeatherRequestHandler(BaseHTTPRequestHandler):
     #Chú thích kiểu cho thuộc tính server có sẵn của lớp cha, giúp IDE gợi ý chính xác.
@@ -385,7 +360,7 @@ class MayVietServer(ThreadingHTTPServer):
         super().server_bind()
 
 
-#4. THAM SỐ VÀ TỰ CHỌN CỔNG KHI CỔNG CŨ ĐANG BẬN
+#THAM SỐ VÀ TỰ CHỌN CỔNG KHI CỔNG CŨ ĐANG BẬN
 #argparse gọi hàm này để kiểm tra --port trước khi khởi tạo máy chủ.
 def parse_port(value: str) -> int:
     try:
@@ -397,15 +372,13 @@ def parse_port(value: str) -> int:
         raise argparse.ArgumentTypeError("Chọn cổng từ 1024 đến 65525.")
     return port
 
-
 #Thử bind thật thay vì chỉ dò cổng, tránh khoảng trống giữa lúc dò và lúc mở server.
 def make_server(port: int, directory: Path = DIST_DIR, verbose: bool = False) -> MayVietServer:
     #Dừng sớm với hướng dẫn rõ nếu chỉ chép app.py mà thiếu giao diện đi kèm.
     if not (directory / "index.html").is_file():
         raise FileNotFoundError(
             "Thiếu dist/index.html. Hãy giải nén toàn bộ ZIP, giữ thư mục dist cạnh app.py. "
-            "Nếu đang sửa giao diện, xem phần build trong README.md."
-        )
+            "Nếu đang sửa giao diện, xem phần build trong README.md.")
     #Kiểm tra cả lời gọi trực tiếp từ Python, không chỉ tham số qua terminal.
     if not 1024 <= port <= 65535 - EXTRA_PORTS:
         raise ValueError("Cổng phải nằm trong khoảng 1024..65525.")
@@ -422,8 +395,6 @@ def make_server(port: int, directory: Path = DIST_DIR, verbose: bool = False) ->
     #Thử hết khoảng cổng vẫn bận thì báo lỗi để chọn --port khác; không ghi đè chương trình đang chạy.
     raise OSError(f"Các cổng {port}..{port + EXTRA_PORTS} không khả dụng. Hãy chọn --port khác.") from last_error
 
-
-#5. MỞ TRÌNH DUYỆT VÀ KHỞI ĐỘNG ỨNG DỤNG
 #Mở trình duyệt là tiện ích; nếu không mở tự động được, server vẫn chạy bình thường.
 def open_browser(url: str) -> None:
     try:
@@ -433,7 +404,6 @@ def open_browser(url: str) -> None:
     except Exception as e:
         #Lỗi mở trình duyệt không phải lỗi API thời tiết; in URL để người dùng tự mở.
         print(f"Chưa tự mở được trình duyệt ({e}). Hãy mở: {url}", flush=True)
-
 
 #Đóng gói thao tác khởi chạy trong main để import app trong test không tự bật server.
 def main(argv: list[str] | None = None) -> int:
@@ -449,38 +419,29 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         server = make_server(args.port, verbose=args.verbose)
-    #Lỗi thiếu giao diện, cổng hoặc quyền mở socket được báo ngắn gọn, không in traceback khó đọc.
     except (OSError, ValueError) as e:
         print(f"Không mở được Mây Việt: {e}", file=sys.stderr)
         return 1
-
-    #Dùng cổng đã bind thành công; có thể khác --port khi cổng được yêu cầu đang bận.
     actual_port = server.server_address[1]
     url = f"http://localhost:{actual_port}"
     print(f"\nMÂY VIỆT — THỜI TIẾT VIỆT NAM\nMở ứng dụng: {url}", flush=True)
     if actual_port != args.port:
         print(f"Cổng {args.port} đang bận; đã dùng cổng {actual_port}.", flush=True)
     print("Giữ cửa sổ này mở khi sử dụng. Nhấn Ctrl+C để dừng.\n", flush=True)
-
     browser_timer: threading.Timer | None = None
     if not args.no_open:
-        #Socket đã sẵn sàng; mở trình duyệt sau 0,4 giây trong lúc vòng phục vụ bắt đầu.
         browser_timer = threading.Timer(0.4, open_browser, args=(url,))
         browser_timer.daemon = True
         browser_timer.start()
     try:
-        #Vòng lặp nhận yêu cầu cho đến Ctrl+C; khoảng poll ngắn giúp phản hồi dừng nhanh.
         server.serve_forever(poll_interval=0.2)
     except KeyboardInterrupt:
         print("\nĐã dừng Mây Việt.", flush=True)
     finally:
-        #Dọn timer và socket dù dừng bình thường hay có lỗi; không gọi shutdown từ chính luồng serve_forever.
         if browser_timer is not None:
             browser_timer.cancel()
         server.server_close()
     return 0
 
-
-#Chỉ chạy main khi gọi python app.py; SystemExit trả mã kết thúc cho terminal.
 if __name__ == "__main__":
     raise SystemExit(main())
