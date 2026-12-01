@@ -1,17 +1,6 @@
-#!/usr/bin/env python3
-#-*- coding: utf-8 -*-
-"""Mây Việt: chạy giao diện hiện tại bằng Python, không cần file BAT.
-
-Cách chạy: python app.py
-Yêu cầu: Python 3.10 trở lên. Cài requirements.txt để dùng các mục mô hình dự báo.
-Giữ nguyên thư mục dist cạnh app.py vì đó là giao diện đã được biên dịch.
-"""
-
-#File này mở Mây Việt trên localhost, phục vụ giao diện đã build và điều phối API mô hình.
 #Để chú thích kiểu được xử lý muộn, thuận tiện khi hai lớp tham chiếu nhau.
 from __future__ import annotations
-
-#1. CÁC MODULE CÓ SẴN TRONG PYTHON
+#CÁC MODULE CÓ SẴN TRONG PYTHON
 #argparse đọc các tùy chọn như --port, --no-open và --verbose từ terminal.
 import argparse
 #errno giúp nhận biết lỗi cổng đang được chương trình khác sử dụng.
@@ -39,7 +28,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urlsplit
 
 
-#2. THƯ MỤC VÀ THÔNG SỐ MẶC ĐỊNH
+#THƯ MỤC VÀ THÔNG SỐ MẶC ĐỊNH
 #Lấy vị trí thật của app.py, không phụ thuộc thư mục đang đứng trong terminal.
 APP_DIR = Path(__file__).resolve().parent
 #Tệp tĩnh chỉ được đọc trong dist. Các đường /api/ được chuyển đến dịch vụ riêng.
@@ -72,7 +61,7 @@ MODEL_ROUTES = {
     "/api/weather-assistant/ask": ("POST", "assistant", "ask"),
 }
 
-#[PY-018] ONTENT_TYPES = {
+CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".mjs": "text/javascript; charset=utf-8",
@@ -86,11 +75,10 @@ MODEL_ROUTES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
-    ".ico": "image/x-icon",
-}
+    ".ico": "image/x-icon",}
 
 
-#3. XỬ LÝ CÁC YÊU CẦU TỪ TRÌNH DUYỆT
+#XỬ LÝ CÁC YÊU CẦU TỪ TRÌNH DUYỆT
 #Bộ xử lý gửi giao diện và nhận yêu cầu mô hình. Trình duyệt vẫn gọi Open-Meteo để lấy dự báo thời tiết trực tiếp.
 class WeatherRequestHandler(BaseHTTPRequestHandler):
     #Chú thích kiểu cho thuộc tính server có sẵn của lớp cha, giúp IDE gợi ý chính xác.
@@ -363,13 +351,11 @@ class WeatherRequestHandler(BaseHTTPRequestHandler):
         if self.server.verbose:
             super().log_message(format, *args)
 
-
 #Mang theo mã HTTP và lời giải thích để bộ định tuyến trả đúng lỗi.
 class ModelRequestError(Exception):
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
-
 
 #ThreadingHTTPServer cho phép trình duyệt tải JS, CSS và font đồng thời.
 class MayVietServer(ThreadingHTTPServer):
